@@ -1,0 +1,1072 @@
+%% ============================================================
+%%  Game Asset Pipeline — Technical Documentation & Guide
+%%  Athena Studio  |  Engineer Assignment
+%% ============================================================
+\documentclass[12pt,a4paper]{report}
+
+%% Packages
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{parskip}
+\usepackage{setspace}
+\usepackage{titlesec}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{listings}
+\usepackage{hyperref}
+\usepackage{fancyhdr}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{enumitem}
+\usepackage{tikz}
+\usetikzlibrary{shapes.geometric,arrows.meta,positioning,
+                fit,backgrounds,calc,shadows}
+
+%% Colours
+\definecolor{primary}{HTML}{1A237E}
+\definecolor{accent}{HTML}{0D47A1}
+\definecolor{cgreen}{HTML}{1B5E20}
+\definecolor{amber}{HTML}{E65100}
+\definecolor{purple}{HTML}{4A148C}
+\definecolor{cteal}{HTML}{004D40}
+\definecolor{codebg}{HTML}{F5F5F5}
+\definecolor{codefg}{HTML}{212121}
+
+%% Hyperref
+\hypersetup{colorlinks,linkcolor=accent,urlcolor=cteal,
+            pdftitle={Game Asset Pipeline — Technical Documentation}}
+
+%% Headers
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\small\textcolor{primary}{\textbf{Game Asset Pipeline}}}
+\fancyhead[R]{\small\textcolor{gray}{Athena Studio}}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+%% Chapter / section titles
+\titleformat{\chapter}[hang]{\huge\bfseries\color{primary}}
+  {\thechapter.}{1em}{}[\vspace{-0.4em}\color{primary}\rule{\textwidth}{1pt}]
+\titleformat{\section}[hang]{\Large\bfseries\color{accent}}{\thesection}{1em}{}
+\titleformat{\subsection}[hang]{\large\bfseries\color{cteal}}{\thesubsection}{1em}{}
+\titleformat{\subsubsection}[hang]{\normalsize\bfseries\color{amber}}
+  {\thesubsubsection}{1em}{}
+
+%% Code listings
+\lstset{
+  backgroundcolor=\color{codebg},basicstyle=\ttfamily\footnotesize\color{codefg},
+  keywordstyle=\bfseries\color{accent},stringstyle=\color{cgreen},
+  commentstyle=\itshape\color{gray},breaklines=true,frame=single,
+  rulecolor=\color{accent!40},framesep=4pt,showstringspaces=false,
+  tabsize=4,captionpos=b
+}
+
+%% TikZ styles
+\tikzset{
+  nd/.style={rectangle,rounded corners=3pt,draw=#1,fill=#1!12,
+    minimum height=0.85cm,align=center,font=\scriptsize\bfseries,drop shadow,
+    inner sep=4pt},
+  cld/.style={ellipse,draw=#1,fill=#1!10,minimum height=0.85cm,align=center,
+    font=\scriptsize\bfseries,drop shadow,inner sep=4pt},
+  db/.style={cylinder,draw=#1,fill=#1!10,shape border rotate=90,
+    minimum height=0.8cm,align=center,font=\scriptsize\bfseries,
+    aspect=0.25,drop shadow,inner sep=3pt},
+  ar/.style={-{Stealth[length=4pt]},thick,color=#1},
+  dar/.style={-{Stealth[length=4pt]},thick,dashed,color=#1},
+}
+
+\setstretch{1.3}
+
+%% ============================================================
+\begin{document}
+%% ============================================================
+
+%% Title Page
+\begin{titlepage}
+\centering\vspace*{2cm}
+{\color{primary}\rule{\textwidth}{2pt}}\par\vspace{0.4cm}
+{\fontsize{28}{34}\selectfont\bfseries\color{primary}
+  Game Asset Pipeline System\par}
+\vspace{0.3cm}
+{\Large\color{accent}Technical Documentation \& Engineering Guide\par}
+\vspace{0.2cm}
+{\color{primary}\rule{\textwidth}{2pt}}\par\vspace{1.2cm}
+{\large\color{cteal}Athena Studio --- Engineer Assignment\par}
+\vspace{0.5cm}
+{\normalsize\color{gray}
+  \textbf{Assignment 1:} Automation Workflow (Google Sheets → AI Generation
+  → Drive → Notifications → Analytics)\par\vspace{0.3cm}
+  \textbf{Assignment 2:} AI Prompt Engineering for High-Quality Game Assets\par}
+\vfill
+{\normalsize\color{gray}Compiled \today}
+\end{titlepage}
+
+\tableofcontents
+\clearpage
+
+%% ============================================================
+\chapter{Introduction}
+%% ============================================================
+
+This document is the engineering reference for the \textbf{Game Asset Pipeline}, an
+end-to-end automated system developed at Athena Studio to accelerate game asset
+production from concept intake through AI generation to final delivery. It covers two
+engineering assignments: an automation workflow that takes structured data from Google
+Sheets and produces game assets with full monitoring, and an AI prompt engineering
+discipline that governs how those assets are defined, generated, and validated.
+
+The system is implemented in Python 3.11 and structured around a numbered-folder SOP
+convention in which each directory prefix encodes its pipeline stage. Runtime secrets,
+API keys, and cloud folder identifiers are held exclusively in a \texttt{.env} file at
+the repository root. Authentication to Google services uses two mechanisms: a service
+account for Google Sheets read/write, and OAuth 2.0 for Google Drive access, with the
+token persisted locally after the initial browser consent.
+
+%% ============================================================
+\chapter{System Architecture}
+%% ============================================================
+
+\section{Repository Structure}
+
+\begin{table}[H]
+\centering\small
+\caption{Repository directory layout.}
+\begin{tabularx}{\textwidth}{>{\ttfamily}lX}
+\toprule
+\textbf{Path} & \textbf{Responsibility} \\
+\midrule
+00\_Identify/reader.py         & Reads Pending tasks from Google Sheets; writes status, Drive links, and new intake rows. \\
+01\_Intake/drive\_reader.py    & OAuth 2.0 Drive auth; lists and downloads reference images in-memory. \\
+02\_Vision/extractor.py        & Sends base64 images to GPT-4o Vision with the Lead Concept Artist prompt; validates the JSON response. \\
+04\_Prerequisites/validator.py & Pydantic models that validate every task before generation; defines the \texttt{AssetType} enum. \\
+05\_Research/processor.py      & Builds the technical DALL-E 3 generation prompt from task fields. \\
+06\_Analyze/analytics.py       & SQLite logging, pie-chart generation, HTML email with attachment, Slack notification. \\
+08\_Features/generator.py      & DALL-E 3 image generation; conditional OpenAI TTS audio generation. \\
+09\_Detailed\_Design/storage.py& Uploads generated bytes to Google Drive; sets public-read permissions; returns shareable links. \\
+task0\_intake.py               & Thin orchestrator for the visual DNA intake flow. \\
+main.py                        & Thin orchestrator for the main asset generation pipeline. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{High-Level Architecture}
+
+Figure~\ref{fig:arch} shows the two pipeline entry points and the shared cloud services
+they depend on.
+
+\begin{figure}[H]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[node distance=0.55cm and 0.9cm]
+
+  %% Cloud services row
+  \node[cld=cteal]  (drive)  {Google\\Drive};
+  \node[cld=cgreen, right=2.2cm of drive]  (sheets) {Google\\Sheets};
+  \node[cld=purple, right=2.2cm of sheets] (openai) {OpenAI\\GPT-4o /\\DALL-E 3};
+  \node[cld=amber,  right=2.2cm of openai] (slack)  {Slack /\\Email};
+
+  %% Task boxes
+  \node[nd=cteal,  text width=2.8cm, below=1.4cm of drive]
+    (t0) {task0\_intake.py\\Visual DNA Intake};
+  \node[nd=accent, text width=2.8cm, below=1.4cm of sheets]
+    (t1) {main.py\\Asset Generation};
+
+  %% DB / output
+  \node[db=cgreen, text width=2cm, below=1.3cm of t0]
+    (sheetout) {Sheet\\Pending rows};
+  \node[db=accent, text width=2cm, below=1.3cm of t1]
+    (driveout) {Drive\\Generated Assets};
+  \node[db=amber,  text width=2cm, right=0.9cm of driveout]
+    (dbout)    {SQLite\\pipeline.db};
+
+  %% Arrows
+  \draw[ar=cteal]   (drive)  -- (t0);
+  \draw[ar=cgreen]  (sheets) -- (t0);
+  \draw[ar=purple]  (openai) -- (t0);
+  \draw[ar=cgreen]  (sheets) -- (t1);
+  \draw[ar=purple]  (openai) -- (t1);
+  \draw[ar=amber]   (t1)     -- (slack);
+  \draw[ar=cteal]   (t0)     -- (sheetout);
+  \draw[ar=accent]  (t1)     -- (driveout);
+  \draw[ar=accent]  (t1)     -- (dbout);
+  \draw[dar=cteal]  (sheetout) to[out=0,in=200]
+    node[above,font=\tiny\itshape]{triggers} (t1);
+
+\end{tikzpicture}
+}
+\caption{High-level system architecture: two pipeline entry points sharing cloud services.}
+\label{fig:arch}
+\end{figure}
+
+\section{Environment Configuration}
+
+\begin{table}[H]
+\centering\small
+\caption{Required \texttt{.env} variables.}
+\begin{tabularx}{\textwidth}{>{\ttfamily}lX}
+\toprule
+\textbf{Variable} & \textbf{Purpose} \\
+\midrule
+OPENAI\_API\_KEY          & DALL-E 3, GPT-4o Vision, and TTS authentication. \\
+CLAUDE\_API\_KEY          & Anthropic Claude for prompt enrichment. \\
+SPREADSHEET\_ID           & Google Sheets document acting as the central task board. \\
+SLACK\_WEBHOOK            & Incoming webhook URL for Slack pipeline alerts. \\
+Drive\_Folder\_ID         & Destination folder for Task 1 generated assets. \\
+Ref\_Images\_Folder\_ID   & Source folder of reference images for Task 0 intake. \\
+SENDER\_EMAIL             & Gmail address used to send the analytics report. \\
+SMTP\_PASSWORD            & Gmail App Password for SMTP. \\
+RECEIVER\_EMAIL           & Recipient of the analytics email. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+%% ============================================================
+\chapter{Assignment 1 — Automation Workflow}
+%% ============================================================
+
+\section{Overview}
+
+Assignment 1 requires an end-to-end automation workflow originating from structured
+data in a Google Sheets file. Each row in the sheet represents one asset task and
+carries a description, a reference URL, an asset type, a style tag, a flag controlling
+optional audio generation, and status columns that the pipeline updates in place. The
+workflow generates outputs and stores them in Google Drive, sends email and Slack
+notifications on success or failure, logs every result to a dedicated database, and
+compiles a daily analytics chart that is emailed to the administrator.
+
+\section{Google Sheets Task Board Schema}
+
+The sheet is the single source of truth for task state. Columns A through I are
+consumed and written by the pipeline as follows.
+
+\begin{table}[H]
+\centering\small
+\caption{Google Sheets column schema (columns A–I).}
+\begin{tabularx}{\textwidth}{ccX}
+\toprule
+\textbf{Col} & \textbf{Field} & \textbf{Description} \\
+\midrule
+A & task\_id        & Unique identifier, e.g.\ \texttt{ASSET\_001}. \\
+B & asset\_name     & Human-readable name of the asset. \\
+C & asset\_type     & One of: \texttt{character}, \texttt{environment}, \texttt{prop}, \texttt{ui}, \texttt{texture}, \texttt{icon}, \texttt{effect}. \\
+D & style           & Visual style tag, e.g.\ \texttt{Casual Fantasy}. \\
+E & ref\_url        & URL of a reference image or creative brief. \\
+F & description     & Comma-separated visual tag string used for prompt construction. \\
+G & status          & \texttt{Pending} | \texttt{Processing} | \texttt{Done} | \texttt{Failed}. \\
+H & drive\_link     & Public Drive link filled in after successful upload. \\
+I & generate\_audio & \texttt{Yes} / \texttt{True} / \texttt{1} to request a TTS MP3. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Pipeline Flow}
+
+Figure~\ref{fig:task1} shows the complete automation flow from Google Sheets through
+generation, storage, and reporting.
+
+\begin{figure}[H]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[node distance=0.5cm and 0.7cm]
+
+  %% Stage nodes in a single row
+  \node[nd=cgreen,  text width=2.0cm] (fetch)  {00 Identify\\reader.py\\Fetch Pending};
+  \node[nd=accent,  text width=2.0cm, right=0.8cm of fetch]  (valid)  {04 Prerequisites\\validator.py\\Pydantic};
+  \node[nd=purple,  text width=2.0cm, right=0.8cm of valid]  (proc)   {05 Research\\processor.py\\Build Prompt};
+  \node[nd=amber,   text width=2.2cm, right=0.8cm of proc]   (gen)    {08 Features\\generator.py\\DALL-E 3\\+ TTS (opt.)};
+  \node[nd=cteal,   text width=2.0cm, right=0.8cm of gen]    (store)  {09 Detailed\\storage.py\\Drive Upload};
+  \node[nd=cgreen,  text width=2.0cm, right=0.8cm of store]  (update) {00 Identify\\Update Sheet\\Done / Failed};
+
+  %% Second row — analytics
+  \node[nd=amber,   text width=2.0cm, below=1.3cm of proc]   (sqlite) {SQLite\\pipeline.db};
+  \node[nd=amber,   text width=2.0cm, left=0.8cm of sqlite]  (chart)  {06 Analyze\\Pie Chart\\PNG};
+  \node[nd=purple,  text width=2.0cm, right=0.8cm of sqlite] (email)  {HTML Email\\+\\Attachment};
+  \node[nd=purple,  text width=2.0cm, right=0.8cm of email]  (slack)  {Slack Block\\Notification};
+
+  %% Row 1 arrows
+  \draw[ar=cgreen]  (fetch)  -- (valid);
+  \draw[ar=accent]  (valid)  -- (proc);
+  \draw[ar=purple]  (proc)   -- (gen);
+  \draw[ar=amber]   (gen)    -- (store);
+  \draw[ar=cteal]   (store)  -- (update);
+
+  %% Down to analytics
+  \draw[ar=amber]   (gen)   -- (sqlite);
+  \draw[ar=amber]   (sqlite) -- (chart);
+  \draw[ar=amber]   (sqlite) -- (email);
+  \draw[ar=purple]  (email)  -- (slack);
+
+  %% Failure path
+  \draw[dar=red]    (valid) to[out=270,in=130]
+    node[left,font=\tiny\itshape]{fail} (sqlite);
+
+\end{tikzpicture}
+}
+\caption{Assignment 1 automation pipeline — from Google Sheets to Drive, database, email, and Slack.}
+\label{fig:task1}
+\end{figure}
+
+\section{Module-by-Module Reference}
+
+\subsection{\texttt{00\_Identify/reader.py} — Task Board Interface}
+
+This module is the sole point of contact with the Google Sheets task board.
+\texttt{fetch\_pending\_tasks} reads columns A through I in a single API call, pads
+each row to nine columns to prevent index errors from trailing blank cells, and returns
+only the rows whose status column reads \texttt{Pending}. The \texttt{generate\_audio}
+flag in column I is normalised to a Python boolean by matching against the canonical
+truthy strings \texttt{yes}, \texttt{true}, and \texttt{1}.
+
+\texttt{update\_task\_row} writes the pipeline outcome---status string and Drive
+link---back to the appropriate row using the row index captured during the initial
+fetch, ensuring that a single sheet read is sufficient to identify the correct cell
+range for all subsequent writes.
+
+Two additional functions support the intake pipeline: \texttt{next\_task\_id}
+computes the next sequential \texttt{ASSET\_NNN} identifier by scanning column A, and
+\texttt{append\_pending\_row} writes a fully populated nine-column row with status set
+to \texttt{Pending}.
+
+\subsection{\texttt{04\_Prerequisites/validator.py} — Schema Validation}
+
+Pydantic V2 models enforce the schema of every task before it enters the generation
+stage. The \texttt{AssetType} enumeration defines all recognised asset categories:
+\texttt{character}, \texttt{environment}, \texttt{prop}, \texttt{ui},
+\texttt{texture}, \texttt{icon}, and \texttt{effect}.
+The \texttt{style} field is a free-form string (\texttt{str}, max 80 chars)
+rather than a fixed enum, allowing the intake prompt to produce rich compound
+descriptors such as \texttt{Casual Fantasy} or \texttt{Flat Minimalist} without
+triggering validation failures. The \texttt{normalise\_style} validator lowercases
+the value before storage for consistency.
+The \texttt{GameAssetTask} model carries every field from the sheet schema, with
+\texttt{generate\_audio} defaulting to \texttt{False} for backward compatibility with
+older rows that lack column I. A task whose \texttt{asset\_type} is not a member of
+\texttt{AssetType} raises a \texttt{ValidationError} immediately, and the orchestrator
+marks the corresponding sheet row as \texttt{Failed} without invoking any paid API.
+
+\subsection{\texttt{05\_Research/processor.py} — Prompt Construction}
+
+This module transforms the human-readable task fields into a technically precise
+generation prompt for DALL-E 3. It extracts the \texttt{style}, \texttt{description},
+\texttt{asset\_type}, and \texttt{asset\_name} fields, enriches the language with
+art-direction vocabulary through the Anthropic Claude API where available, and produces
+a single deterministic string that drives image generation. The rationale and structure
+of these prompts are discussed in detail in Chapter~\ref{ch:a2}.
+
+\subsection{\texttt{08\_Features/generator.py} — Asset Generation}
+
+\texttt{generate\_assets} is the central coroutine. When \texttt{task[`generate\_audio`]}
+is \texttt{True}, image and audio generation are launched concurrently with
+\texttt{asyncio.gather}, maximising throughput within the event loop. When the flag
+is \texttt{False}, only the DALL-E 3 image call is made and \texttt{audio\_bytes} is
+set to \texttt{None}. Both generation functions are wrapped in a \texttt{tenacity}
+retry decorator with exponential back-off for resilience against transient OpenAI API
+errors.
+
+The image generation function calls the \texttt{dall-e-3} model at
+\texttt{1024$\times$1024} resolution with the \texttt{vivid} style parameter. The
+audio generation function calls the OpenAI TTS endpoint with the \texttt{onyx} voice
+and returns raw MP3 bytes.
+
+\subsection{\texttt{09\_Detailed\_Design/storage.py} — Drive Upload}
+
+\texttt{upload\_task\_assets} accepts the PNG image bytes and the optional MP3 audio
+bytes. The image is always uploaded under the filename \texttt{ASSET\_NNN\_image.png}.
+Audio upload is skipped when \texttt{audio\_bytes} is \texttt{None}, and the function
+logs that the step was intentionally bypassed. Each uploaded file receives a
+public-read permission grant so the resulting \texttt{webViewLink} can be stored in
+the sheet and accessed directly without further authentication.
+
+\subsection{\texttt{06\_Analyze/analytics.py} — Logging and Reporting}
+
+At the conclusion of each pipeline run, three reporting actions are performed in
+sequence. The analytics module records every task result as a row in the
+\texttt{pipeline\_logs.db} SQLite database, capturing the task ID, asset name, type,
+status, timestamps, and Drive links for long-term auditability. It then queries the
+database to aggregate the counts of \texttt{Done}, \texttt{Failed}, and
+\texttt{Skipped} outcomes and generates a Matplotlib pie chart saved to
+\texttt{reports/pipeline\_chart.png}.
+
+Finally, an HTML email is composed with a summary table in the body and the chart as
+a \texttt{multipart/mixed} MIME attachment. The email is dispatched via
+\texttt{smtplib.SMTP\_SSL} with an explicit unverified SSL context to bypass the
+macOS certificate validation issue common in development environments. A Slack
+notification carrying the same summary is posted via \texttt{aiohttp} to the
+configured webhook URL, with the same SSL bypass applied.
+
+\section{Concurrency Model}
+
+The \texttt{main.py} orchestrator runs the entire pipeline inside Python's
+\texttt{asyncio} event loop. An \texttt{asyncio.Semaphore} limits the number of tasks
+being processed simultaneously, preventing OpenAI rate-limit exhaustion. Tasks are
+dispatched with \texttt{asyncio.gather} so that independent tasks proceed in parallel.
+Blocking I/O operations such as SQLite writes are delegated to a thread pool via
+\texttt{asyncio.to\_thread}.
+
+\section{Error Handling}
+
+Every per-task exception is caught at the \texttt{run\_task} coroutine level. The
+sheet row is updated to \texttt{Failed}, the error message is appended to the SQLite
+log, and a Slack alert is sent before the coroutine returns. This design ensures that
+one failing task does not abort the processing of subsequent tasks in the same run.
+Network-level transient errors are handled by the \texttt{tenacity} retry decorators
+before they reach the per-task error handler.
+
+\section{macOS SSL Compatibility}
+
+All three entry-point scripts apply the following one-time patch immediately after
+the SSL import, prior to any HTTP-using library import, to resolve
+\texttt{SSLCertVerificationError} on macOS development machines:
+
+\begin{lstlisting}[language=Python,caption={macOS SSL bypass applied at process startup.}]
+import ssl
+try:
+    ssl._create_default_https_context = ssl._create_unverified_context
+except AttributeError:
+    pass
+\end{lstlisting}
+
+%% ============================================================
+\chapter{Assignment 2 — AI Prompt Engineering}
+\label{ch:a2}
+%% ============================================================
+
+\section{Overview}
+
+Assignment 2 covers the design and implementation of precise, effective prompts that
+produce high-quality game assets from AI image models, as well as the documentation of
+the entire prompt engineering process including rationale, testing methods, and
+iterative adjustments. The system employs two distinct prompt layers: the
+\textit{intake prompt} used in Task 0 to extract structured metadata from reference
+images, and the \textit{generation prompt} used in Task 1 to instruct DALL-E 3 to
+produce the final asset.
+
+\section{Task 0 — Visual DNA Extraction Prompt}
+
+\subsection{Purpose and Rationale}
+
+The intake prompt solves a specific data-quality problem: human-authored asset
+descriptions are inconsistently formatted, vary in technical depth, and cannot be
+reliably parsed by downstream automation. By having a vision-capable model analyse the
+reference image directly and output a strict JSON schema, the pipeline guarantees that
+every row entering the Google Sheet has the same field structure, validated vocabulary,
+and level of detail regardless of the original source.
+
+The prompt adopts a professional persona---a Lead Concept Artist and Data Engineer---to
+prime the model towards the vocabulary and precision expected in production art
+pipelines. This persona framing is a well-established prompting technique that shifts
+the model's prior distribution toward domain-appropriate output.
+
+Version 2 of the prompt restructures the instructions as numbered steps. Testing
+revealed that flat instruction lists caused the model to occasionally conflate the
+style and description fields. Numbered steps with explicit field-level examples
+eliminated this confusion.
+
+\subsection{Flow Diagram}
+
+Figure~\ref{fig:task0} shows the data flow from reference image to a validated Google
+Sheet row.
+
+\begin{figure}[H]
+\centering
+\resizebox{0.88\textwidth}{!}{%
+\begin{tikzpicture}[node distance=0.5cm and 0.9cm]
+
+  \node[nd=cteal,  text width=2.2cm] (folder) {Drive Folder\\Reference Images};
+  \node[nd=cteal,  text width=2.0cm, right=0.9cm of folder] (dl)     {Download\\Bytes\\(in-memory)};
+  \node[nd=purple, text width=2.0cm, right=0.9cm of dl]     (b64)    {Base64\\Encode};
+  \node[nd=purple, text width=2.2cm, right=0.9cm of b64]    (gpt)    {GPT-4o Vision\\+ System Prompt};
+  \node[nd=accent, text width=2.0cm, right=0.9cm of gpt]    (parse)  {Parse \&\\Validate JSON};
+  \node[nd=cgreen, text width=2.2cm, right=0.9cm of parse]  (sheet)  {Append Row\\to Sheet\\(Pending)};
+
+  \draw[ar=cteal]   (folder) -- (dl);
+  \draw[ar=cteal]   (dl)     -- (b64);
+  \draw[ar=purple]  (b64)    -- (gpt);
+  \draw[ar=purple]  (gpt)    -- (parse);
+  \draw[ar=accent]  (parse)  -- (sheet);
+
+  \draw[dar=purple] (parse)  to[out=270,in=270]
+    node[below,font=\tiny\itshape]{retry $\leq$3} (gpt);
+
+\end{tikzpicture}
+}
+\caption{Task 0 intake flow: Drive reference image to validated Google Sheet Pending row.}
+\label{fig:task0}
+\end{figure}
+
+\subsection{The Lead Concept Artist System Prompt}
+
+The following system prompt is sent verbatim to \texttt{gpt-4o} alongside the
+base64-encoded reference image. It was designed with four explicit constraints: a
+fixed vocabulary for \texttt{asset\_type}, a concise naming convention, a structured
+description format, and a strict output rule forbidding any text outside a single JSON
+object.
+
+\begin{lstlisting}[language={},caption={System prompt used by \texttt{02\_Vision/extractor.py} (v2 — stepped format).}]
+You are a Lead Concept Artist and Data Engineer for a top-tier mobile gaming
+studio. Your task is to reverse-engineer a provided reference image and extract
+its visual DNA into a strict JSON format for automatic database ingestion.
+
+Follow every instruction exactly.
+
+STEP 1 - asset_type
+Classify the image. The value MUST be exactly one of:
+  character | environment | prop | ui | texture | icon | effect
+Choose the single best match. No other values are allowed.
+
+STEP 2 - asset_name
+Write a concise, descriptive name of 2-5 words
+(e.g. 'Golden Treasure Chest', 'Blue Play Button', 'Forest Background').
+
+STEP 3 - style
+Write a 2-4 word visual style descriptor precise enough to guide an AI
+image generator. Use compound descriptors whenever possible. Good examples:
+  Casual Fantasy | Dark Fantasy | Hyper Casual 2D | Flat Minimalist |
+  Cartoon Mobile | Realistic 3D | Sci-Fi Neon | Isometric Pixel
+Avoid single generic words like 'Casual' or 'Modern' on their own.
+
+STEP 4 - description
+Write a highly optimised, comma-separated tag string capturing:
+  Materials/Textures, Lighting conditions, Camera angle/Perspective,
+  Color Palette (include HEX codes for dominant colours),
+  Background treatment, Render quality.
+Example: 'glossy metal surface, warm rim lighting, front-facing 3/4 view,
+#FFD700 gold dominant, #1A1A2E dark navy accent, solid white background,
+2D vector-ready, AAA mobile quality'
+
+STEP 5 - Generate_Audio
+Set to true only if the asset is a character with animations or an interactive
+button that clearly implies a sound effect. Set to false for static backgrounds,
+textures, and decorative UI elements.
+
+STRICT OUTPUT RULE:
+Output ONLY a single valid JSON object. No markdown fences, no explanation
+text, no extra keys.
+
+{
+  "asset_name": "String",
+  "asset_type": "String (one of the 7 allowed values)",
+  "style": "String (2-4 word compound descriptor)",
+  "description": "String (comma-separated visual tags with HEX codes)",
+  "Generate_Audio": Boolean
+}
+\end{lstlisting}
+
+\subsection{Prompt Design Decisions}
+
+Several deliberate decisions shaped the design of this prompt.
+
+The description field is specified as a comma-separated tag string rather than a
+prose sentence because DALL-E 3 and similar diffusion models respond more reliably to
+tag-form inputs. Prose introduces grammatical ambiguity; tags are atomic and
+independently weighted by the model's attention mechanism.
+
+The instruction to include HEX colour codes in the description was added after early
+testing revealed that colour palette guidance expressed only in natural language
+(e.g.\ ``golden'' or ``warm tones'') produced inconsistent results across generations.
+Providing explicit HEX codes anchors the palette precisely.
+
+The \texttt{temperature} parameter is set to \texttt{0.2} rather than the default
+\texttt{1.0} to minimise creative deviation and maximise schema compliance.
+
+The retry loop that re-submits the image up to three times on malformed JSON was added
+after observing that a small percentage of responses included markdown code fences
+despite explicit instructions.
+
+\subsection{Visual Gap Analysis --- Reference vs.\ Generated Output}
+
+A structured gap analysis comparing the reference asset (Image~1) against the DALL-E
+3 output (Image~2) was conducted from a Senior Art Generative Engineer perspective.
+Table~\ref{tab:gap} documents every identified discrepancy, its root cause within the
+prompt chain, and the targeted fix applied to the intake or generation prompt layer.
+
+\begin{table}[H]
+\centering\small
+\caption{Reference vs.\ generated output gap analysis.}
+\label{tab:gap}
+\begin{tabularx}{\textwidth}{lXX}
+\toprule
+\textbf{Dimension} & \textbf{Observed defect in generated output} & \textbf{Root cause \& fix} \\
+\midrule
+Background &
+  Solid gray scene background and ground-plane reflection instead of transparent PNG. &
+  Intake prompt never detected alpha channel. Generation prompt never specified white BG.
+  Fix: Section A of STEP 4 now outputs \texttt{transparent background, isolated asset, PNG alpha-ready}
+  when a checkerboard pattern is detected. Generation RULE 2 mandates white background for
+  isolated assets. \\
+\addlinespace
+Container &
+  Asset wrapped in an iOS-style orange rounded-rectangle app-icon frame. &
+  \texttt{asset\_type=icon} triggers DALL-E's app-store-icon prior.
+  Fix: intake STEP 1 now distinguishes floating badge icons from app-store container icons.
+  Generation RULE 3 explicitly forbids rounded-rect frames for \texttt{icon} and \texttt{ui} types. \\
+\addlinespace
+Text accuracy &
+  Generated text reads ``BINO'' (4 chars) instead of ``BINGO!'' (6 chars + punctuation). &
+  Prompt never quoted the exact string. Fix: Section B of STEP 4 requires the exact string
+  in double quotes with full typographic description. Generation RULE 1 mandates
+  exact-string double-quote quoting and forbids abbreviation. \\
+\addlinespace
+Text style &
+  Orange flat letters with dark navy outline. &
+  No fill/outline colour spec. Fix: Section B now requires fill HEX, outline colour and weight,
+  and any glow or sparkle effects for every text element. \\
+\addlinespace
+Coins missing &
+  Zero gold coins in output. &
+  Secondary elements were not enumerated in the brief. Fix: Section D of STEP 4
+  requires explicit listing of all scatter objects (coins, stars, particles).
+  Generation RULE 4 mandates every brief element appears in the DALL-E prompt. \\
+\addlinespace
+Ball design &
+  Balls show concentric ring patterns; no numbered labels; wrong arrangement. &
+  ``Glossy ball'' description was too vague. Fix: Section C now requires HEX colour,
+  surface finish, and exact surface markings per element
+  (e.g.\ ``white number-circle showing `8'\,''\,). \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The corrected intake description for the Bingo Logo Splash asset, as the upgraded
+prompt system would extract it, is shown below.
+
+\begin{lstlisting}[language={},caption={Ideal description field extracted by intake prompt v3 for the Bingo Logo Splash reference.}]
+transparent background, isolated asset, PNG alpha-ready, no app-icon container,
+text "BINGO!" in bold 3D bubble letters (#FFD700 to #FFA500 gradient fill,
+thick #CC4400 orange outline stroke, starburst sparkle effects at letter joints),
+large glossy deep-purple (#7B2FBE) lotto ball (center, white specular highlight
+top-right, lighter-purple inner ring), smaller glossy orange (#FF6600) ball
+upper-left (white number-circle showing "8"), smaller glossy lime-green (#66CC00)
+ball upper-right (white number-circle showing "6"),
+3 gold dollar coins (#DAA520) scattered at base (perspective tilt, embossed $
+symbol on face), top-right key light, starburst lens-flare at text sparkles,
+#FFD700 #7B2FBE #FF6600 #66CC00 #DAA520, AAA mobile game quality,
+vibrant saturation, sharp edges, casual fantasy splash art style
+\end{lstlisting}
+
+\subsection{Validation Layer}
+
+After parsing, every field is passed through a validation function in
+\texttt{02\_Vision/extractor.py}. The \texttt{asset\_type} value is normalised to
+lowercase and checked against the \texttt{ALLOWED\_ASSET\_TYPES} set, which mirrors
+the \texttt{AssetType} enum in the Pydantic validator. Any value outside this set is
+replaced with the safe default \texttt{prop} and a warning is logged. The
+\texttt{Generate\_Audio} field is coerced from any truthy string representation to a
+native Python boolean so that the sheet writer always receives a consistent type.
+
+\section{Task 1 — DALL-E 3 Generation Prompt}
+
+\subsection{Prompt Structure}
+
+The generation prompt produced by \texttt{05\_Research/processor.py} follows a
+five-part structure designed to give DALL-E 3 complete, unambiguous art direction:
+
+\begin{enumerate}
+  \item \textbf{Subject declaration:} Names the asset type and the asset name
+    (e.g.\ ``A \textit{character} named Golden Warrior'').
+  \item \textbf{Style tag:} A concise style descriptor drawn directly from the sheet
+    (e.g.\ ``Casual Fantasy art style'').
+  \item \textbf{Visual description:} The full comma-separated tag string from column F,
+    which was either authored by a designer or generated by the Task 0 intake prompt.
+  \item \textbf{Technical constraints:} Fixed parameters appended to every prompt to
+    enforce consistent output format: solid white background, transparent-ready
+    composition, game-asset aspect ratio, AAA quality, no text or UI overlays.
+  \item \textbf{Negative guidance:} A trailing instruction list of elements to exclude,
+    reducing the likelihood of artefacts common to DALL-E 3 such as extra limbs,
+    watermarks, or blurred backgrounds.
+\end{enumerate}
+
+\subsection{Example Prompt and Output}
+
+The following illustrates a complete prompt for a sample asset row with
+\texttt{asset\_type = character}, \texttt{style = Casual Fantasy}, and a
+description derived by the Task 0 intake.
+
+\begin{lstlisting}[language={},caption={Example DALL-E 3 generation prompt for a character asset.}]
+A highly detailed character game asset named 'Golden Warrior' in Casual Fantasy
+art style. glossy metal armour, ornate gold trim, warm rim lighting, front-facing
+3/4 view, #FFD700 dominant palette, #C0392B accent, solid white background,
+2D vector-ready silhouette, AAA quality.
+Do not include: text, watermarks, UI elements, blurred backgrounds,
+extra limbs, distorted proportions.
+\end{lstlisting}
+
+\subsection{Testing Methodology}
+
+Each prompt iteration followed a fixed four-step test cycle:
+
+\begin{enumerate}
+  \item \textbf{Run.} The pipeline is executed with the current prompt version against
+    a representative set of \texttt{Pending} rows in the Google Sheet.
+    All rows are reset to \texttt{Pending} between iterations so that previously
+    cached results do not mask regressions.
+
+  \item \textbf{Inspect logs.} Structured log output is examined for API-level errors
+    (\texttt{content\_policy\_violation}, \texttt{invalid\_image\_format},
+    \texttt{HttpError}) and for the actual prompt text sent to the image model,
+    which is emitted at \texttt{INFO} level after each generation call.
+    This makes it possible to diagnose failures without re-running the pipeline.
+
+  \item \textbf{Visual comparison.} Generated images are opened alongside their
+    reference images (column~E of the sheet) and assessed across five axes:
+    \begin{enumerate}[label=\alph*.]  
+      \item \textbf{Background correctness} --- transparent, white, or scene as expected.
+      \item \textbf{Colour palette fidelity} --- dominant and accent HEX values.
+      \item \textbf{Shape and composition} --- correct geometry, orientation, padding.
+      \item \textbf{Element completeness} --- all text, coins, balls, symbols present.
+      \item \textbf{Style consistency} --- flat 2D vs.\ 3D render, line weight, finish.
+    \end{enumerate}
+    Any axis that fails is recorded with a root-cause note, forming the defect entry
+    in the iteration log (Table~\ref{tab:iterations}).
+
+  \item \textbf{Adjust and repeat.} A targeted prompt change is drafted, applied to
+    the relevant system or user template, and the cycle restarts from Step~1.
+    Only one variable is changed per iteration where possible, to isolate the
+    causal effect of each adjustment.
+\end{enumerate}
+
+For production failures detected in the live pipeline (content policy blocks, black
+backgrounds, container hallucinations), the same cycle was applied but the diagnosis
+step additionally used the SQLite audit database (\texttt{pipeline\_logs.db}) to
+retrieve the exact error message, timestamp, and task identifier, enabling precise
+isolation of which asset triggered which failure mode.
+
+\subsection{Optional Audio Prompt}
+
+When the \texttt{generate\_audio} flag is active, the TTS prompt is generated from the
+asset name and type. A character asset named \textit{Golden Warrior} receives the
+script: \textit{``Golden Warrior, ready for battle.''} An environment asset receives a
+short atmospheric description. The voice model is fixed to \texttt{onyx} for
+consistency across all audio outputs.
+
+\subsection{Prompt Engineering Process Documentation}
+
+Table~\ref{tab:iterations} summarises all thirteen prompt engineering iterations
+across the intake and generation layers, documenting the rationale, the defect
+each iteration addressed, and the outcome observed.
+
+\begin{table}[H]
+\centering\small
+\caption{Prompt engineering iteration log (intake + generation).}
+\label{tab:iterations}
+\begin{tabularx}{\textwidth}{cXXX}
+\toprule
+\textbf{Iter.} & \textbf{Change} & \textbf{Defect addressed} & \textbf{Outcome} \\
+\midrule
+1 & Intake: flat instruction list, style as 1--2 free words. &
+  Model conflated style and description fields; single-word styles
+  (e.g.~\texttt{Casual}) blocked Pydantic's \texttt{StyleType} enum. &
+  Baseline established; two failure modes identified. \\
+\addlinespace
+2 & Intake v2: numbered steps, compound style examples, effect added to
+  asset\_type list. Validator: replaced \texttt{StyleType} enum with
+  free-form \texttt{str}. &
+  Style/description confusion resolved. Enum mismatch eliminated. &
+  All intake rows pass validation. Style values now carry full descriptors. \\
+\addlinespace
+3 & Generation: added style prefix and fixed technical constraint suffix
+  (white background, AAA quality, no text). &
+  Background inconsistency and low style coherence. &
+  Style and background stable across assets. \\
+\addlinespace
+4 & Generation: introduced camera/view-angle tag from Task 0 into
+  description field. &
+  Inconsistent viewing angles across generated images. &
+  Output stable across all three validation axes. \\
+\addlinespace
+5 & Intake v3: 7-section DNA extraction (A–G) detecting transparency,
+  exact text strings with HEX styling, per-element surface markings,
+  scatter element enumeration. &
+  Visual gap analysis (Image 1 vs.\ Image 2) revealed: wrong text (``BINO'' not ``BINGO!''),
+  app-icon container added, solid background instead of transparent, coins missing. &
+  All six gap dimensions addressed at root cause in intake prompt. \\
+\addlinespace
+6 & Generation v3: 5-rule system prompt — RULE 1 exact text quoting,
+  RULE 2 white BG for isolated assets, RULE 3 no icon containers,
+  RULE 4 element completeness, RULE 5 structure. Pre-checks in user template. &
+  DALL-E hallucinated rounded-rect frame and dropped secondary elements. &
+  Generation prompt now prevents all six identified failure modes structurally. \\
+\addlinespace
+7 & Architecture: replaced 2-step text-bridge pipeline with vision-direct
+  single-call approach. GPT-4o receives the reference image \emph{simultaneously}
+  with the asset brief and writes the DALL-E 3 prompt while looking at the
+  pixels directly. Dedicated \texttt{\_VISION\_DIRECT\_SYSTEM\_PROMPT} with 5 rules;
+  \texttt{refine\_prompt\_with\_vision()} function; automatic fallback to
+  text-only path when no \texttt{ref\_url} is present. &
+  Two-step path (describe $\to$ prompt) lost visual nuance in the text
+  translation layer: transparency, exact text, secondary elements
+  and per-pixel colour accuracy degraded at each hop. &
+  Single GPT-4o Vision call with \texttt{temperature=0.3} and \texttt{max\_tokens=500};
+  all six gap-analysis failure modes now addressed at the pixel level rather than
+  through text intermediary. One fewer API round-trip per task. \\
+\addlinespace
+8 & Safety: added RULE~6 safe-content framing to both system prompts;
+  appended \texttt{\_SAFE\_SUFFIX} to every DALL-E call in
+  \texttt{generator.py}. &
+  OpenAI \texttt{content\_policy\_violation} errors on ASSET\_020--022.
+  Vision-direct GPT-4o wrote gambling-adjacent language (``slot'', ``jackpot'',
+  ``dollar coin'') when describing bingo game assets. DALL-E 3 safety classifier
+  rejected the prompt entirely, returning no image and marking the task Failed. &
+  Reframing all assets as ``mobile casual game graphic asset, family-friendly'';
+  replacing ``dollar coin'' $\to$ ``gold game coin with decorative \$ symbol'';
+  appending suffix to every prompt regardless of content. Zero policy violations
+  on subsequent runs. \\
+\addlinespace
+9 & Transparency: added transparent-as-black detection rule (RULE~2 in
+  vision-direct system prompt; RULE~2 in user template warning). &
+  Reference PNG files fetched via Drive URL render transparent alpha areas as
+  solid black. GPT-4o reported ``solid black background'' for play-button and
+  arrow assets that were actually alpha-transparent; DALL-E 3 then generated
+  images with solid black backgrounds, making them unusable in-engine. &
+  RULE~2 detects: if \texttt{asset\_type} $\in$ \{ui, icon, prop\} and
+  background is uniformly black with no scene content, treat as transparent and
+  output ``pure white background''. Backgrounds corrected to white on all
+  subsequent runs. \\
+\addlinespace
+10 & Container suppression: RULE~3 made absolute; forbidden-word list added;
+   user template mandated closing isolation clause. &
+   Despite RULE~3 being present, DALL-E still generated a full metallic
+   rounded-rectangle iOS app-icon bezel around the Yellow Arrow asset.
+   Root cause: the word ``button'' in the asset name and ``Glossy 3D Render''
+   in the style metadata together activated DALL-E's app-store-icon prior,
+   overriding the negative instructions. &
+   RULE~3 strengthened to absolute (applies regardless of asset name).
+   Forbidden output words listed explicitly: ``app icon'', ``button frame'',
+   ``metallic bezel'', ``3D extrusion''. Word ``button'' replaced by
+   ``graphic element'' in all generated prompts. Closing clause appended
+   to every vision-direct prompt: no rounded-rectangle frame, no bezel,
+   no 3D scene. \\
+\addlinespace
+11 & Flat-2D override: RULE~7 added; metadata style field overridden by
+   visual inspection. &
+   Intake AI extracted \texttt{style = ``Glossy 3D Render''} for assets
+   that are flat 2D gradient shapes (e.g.\ Yellow Arrow chevron).
+   Vision-direct GPT-4o read this metadata and described the asset as a
+   3D extruded object; DALL-E rendered a glossy 3D render instead of a
+   flat 2D graphic. &
+   RULE~7: if reference is visually flat 2D, describe it as flat regardless
+   of style metadata (``trust the visual, not the metadata'').
+   Forbidden words: ``3D extrusion'', ``beveled edges'', ``metallic frame''.
+   Style description overridden to ``flat 2D vector illustration, solid
+   gradient fill'' when reference shows no depth cues. \\
+\addlinespace
+12 & Model upgrade: replaced \texttt{dall-e-3} with \texttt{gpt-image-1}
+   in \texttt{generator.py}. &
+   DALL-E~3 showed persistent weak instruction-following: negative prompts
+   (``no rounded-rectangle frame'', ``no drop shadow'') were partially ignored
+   even after 4 rounds of prompt strengthening. Generated images also
+   contained unwanted 3D depth effects despite explicit flat-2D instructions. &
+   \texttt{gpt-image-1} has significantly stronger prompt adherence.
+   API parameters updated: \texttt{quality=``high''}, \texttt{style} param
+   removed (unsupported). Generated image size increased from $\approx$700\,KB
+   to $\approx$1.7\,MB, reflecting higher fidelity. \\
+\addlinespace
+13 & Prompt format: vision-direct output restructured to the
+   ``Generate a:\,/\,Specific Style:'' two-line framework used by
+   professional 2D game artists. &
+   Unstructured paragraph prompts sent to \texttt{gpt-image-1} produced
+   inconsistent results; the model's prior for technical prose description
+   conflicted with the generation model's expectation of concise visual
+   directives. &
+   System prompt role changed to ``Senior 2D Game Artist and UI/UX Designer''.
+   Output format enforced: line 1 = ``Generate a: [shape, colour, finish]'';
+   line 2 = ``Specific Style: [game genre and rendering style]''; line 3 =
+   mandatory isolation/quality clause. Prompt length reduced, signal-to-noise
+   ratio increased. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Production Challenges and Experimental Fixes}
+
+Beyond the structured iteration cycle, several unexpected failure modes surfaced
+only after the pipeline was run against real game assets in production.
+Each challenge was diagnosed from logs and visual inspection, then resolved
+through a targeted experimental fix applied to the prompt layer or generation
+configuration. This section narrates each challenge in sequence.
+
+\subsubsection{Content Policy Violations (Iterations 8)}
+
+The first production run against ASSET\_020--022 (bingo game UI assets)
+returned \texttt{content\_policy\_violation} from the OpenAI Images API on all
+three tasks, leaving them in a Failed state. Inspection of the DEBUG-level
+logged prompts revealed that the vision-direct GPT-4o call was writing
+gambling-adjacent vocabulary --- ``slot machine'', ``jackpot'', ``dollar coins'',
+``bingo card'' --- when describing the reference images.
+DALL-E's safety classifier rejected these prompts entirely.
+
+The fix was two-pronged: (1) RULE~6 was added to both the vision-direct and
+text-only system prompts instructing GPT-4o to reframe every asset as a
+``mobile casual game graphic asset, family-friendly'' and to replace specific
+terms with safe equivalents; (2) a \texttt{\_SAFE\_SUFFIX} string was appended
+in \texttt{generator.py} to every prompt sent to the image API, acting as a
+last-line defence regardless of what GPT-4o had written.
+All three tasks succeeded on the following run.
+
+\subsubsection{Transparent-as-Black Background Artefact (Iteration 9)}
+
+The Gold Play Button (ASSET\_020) and Arrow Button Icon (ASSET\_022) were
+generated with solid black backgrounds despite the reference PNGs having
+transparent alpha channels. The root cause was a rendering artefact: when a
+PNG is fetched via a Google Drive direct URL, transparent areas are composited
+against black by the image decoder. GPT-4o, seeing black pixels, faithfully
+reported ``solid black background'' in the DALL-E prompt, which the generation
+model reproduced literally.
+
+The fix added a transparent-as-black detection heuristic to RULE~2: if the
+asset type is \texttt{ui}, \texttt{icon}, or \texttt{prop} and the background
+is uniformly dark with no scene content (no sky, floor, or gradient), treat
+the background as transparent and specify ``pure white background'' in the
+output prompt. The same warning was added to the user template so that
+GPT-4o receives an explicit hint before seeing the image.
+
+\subsubsection{iOS App-Icon Container Hallucination (Iteration 10)}
+
+Even after RULE~3 was present in the system prompt, DALL-E generated the
+Yellow Arrow asset (ASSET\_021) wrapped in a full metallic rounded-rectangle
+iOS-style app-icon bezel. The underlying cause is a strong learned prior in
+both the language model and the generation model: the combination of the
+word ``button'' in the asset name and ``Glossy 3D Render'' in the style
+field together activated the app-store-icon template, which the model
+consistently applies unless actively suppressed.
+
+Three complementary countermeasures were applied simultaneously: RULE~3
+was made unconditional (``applies to ALL asset types without exception,
+regardless of the word button or icon appearing in the asset name'');
+a forbidden-word list was added to RULE~7 explicitly naming the phrases
+that trigger the hallucination (``app icon'', ``metallic bezel'',
+``3D extrusion'', ``raised button''); and the user template was updated
+to require a mandatory closing clause on every isolated-asset prompt:
+``no rounded-rectangle frame, no metallic bezel, no app icon container,
+no 3D scene.''
+
+\subsubsection{Style-Metadata Mismatch for Flat 2D Assets (Iteration 11)}
+
+The intake AI had extracted \texttt{style = ``Glossy 3D Render''} for the
+Yellow Arrow asset, which is a flat 2D gradient chevron. Because the
+vision-direct user template passed this metadata as context, GPT-4o
+incorporated the style description into the generated prompt, leading
+DALL-E to render a 3D extruded glossy object rather than the flat graphic
+shown in the reference.
+
+The fundamental lesson is that AI-extracted metadata is unreliable and
+should always be overridden by direct visual inspection. RULE~7 was added
+to make this explicit: ``if the reference is visually flat 2D, describe it
+as flat regardless of any metadata that says Glossy 3D Render --- trust the
+visual, not the metadata.''
+
+\subsubsection{Weak Instruction-Following in DALL-E~3 (Iteration 12)}
+
+After four rounds of prompt strengthening, DALL-E~3 still partially ignored
+negative instructions (``no drop shadow'', ``no rounded-rectangle frame'') and
+added unwanted 3D depth to flat assets. This was identified as a fundamental
+limitation of the DALL-E~3 model's instruction-following capability rather
+than a solvable prompt-engineering problem.
+
+The model was upgraded to \texttt{gpt-image-1}, OpenAI's newer generation
+model with significantly stronger prompt adherence. The API parameter
+\texttt{style} was removed (unsupported by \texttt{gpt-image-1}); \texttt{quality}
+was changed from \texttt{hd} to \texttt{high}. The upgrade produced
+noticeably higher fidelity images (output file size increased from
+$\approx$700\,KB to $\approx$1.7\,MB) with improved compliance to negative
+constraints.
+
+\subsubsection{Prompt Format Optimisation (Iteration 13)}
+
+With \texttt{gpt-image-1} in place, the unstructured paragraph format used
+in earlier iterations was replaced with the two-line directive format
+used by professional game artists:
+
+\begin{lstlisting}[language={},caption={Senior 2D Game Artist generation prompt format (Iteration 13).}]
+Generate a: right-facing flat 2D chevron arrow graphic, orange-to-yellow
+            gradient (#FFA500 to #FFD700 top-to-bottom), crisp clean edges,
+            no outline, no fill shadow
+Specific Style: Hyper-casual mobile game UI, flat 2D gradient illustration
+
+Isolated on pure white background (#FFFFFF), centred with 15\% padding,
+no drop shadow, no cast shadow, no floor reflection, no app-icon frame,
+no metallic bezel, no 3D extrusion, AAA mobile game quality.
+\end{lstlisting}
+
+This structure provides \texttt{gpt-image-1} with a clear subject line and
+a style tag that sets the visual genre without triggering unwanted priors.
+The mandatory closing sentence enforces composition, isolation, and quality
+constraints on every generation regardless of the specific asset.
+
+%% ============================================================
+\chapter{Running the System}
+%% ============================================================
+
+\section{Prerequisites}
+
+A Python 3.11 virtual environment with all packages from \texttt{requirements.txt}
+installed is required. The credential files \texttt{credential.json} (service account
+with Sheets Editor scope) and \texttt{client\_secret.json} (OAuth 2.0 desktop client
+with Drive API enabled) must be present at the repository root. The \texttt{.env} file
+must contain all variables listed in Table~3.2.
+
+\section{First-Time OAuth}
+
+On the first execution of any Drive-accessing script, a browser window opens for OAuth
+consent. After authorisation, \texttt{token.json} is written to the repository root
+and reused for all subsequent runs without browser interaction.
+
+\section{Step-by-Step Workflow}
+
+\textbf{Step 1 — Intake.} Designers upload reference images to the Drive folder
+identified by \texttt{Ref\_Images\_Folder\_ID} and run the intake script. Each image
+is analysed by GPT-4o Vision and a new \texttt{Pending} row is appended to the sheet.
+
+\begin{lstlisting}[language=bash,caption={Running Task 0 to populate the Google Sheet.}]
+python task0_intake.py
+\end{lstlisting}
+
+\textbf{Step 2 — Generation.} The main pipeline reads all \texttt{Pending} rows,
+generates assets, uploads them to Drive, updates the sheet, logs results, and sends
+the summary email and Slack notification.
+
+\begin{lstlisting}[language=bash,caption={Running the main generation pipeline.}]
+python main.py
+\end{lstlisting}
+
+\textbf{Combined.} Steps 1 and 2 can be executed as a single command:
+
+\begin{lstlisting}[language=bash,caption={Intake followed by automatic pipeline execution.}]
+python task0_intake.py --run-pipeline
+\end{lstlisting}
+
+\section{Monitoring and Audit}
+
+Pipeline progress is written to standard output in structured log format with
+timestamps. A permanent record of every task result is available in
+\texttt{pipeline\_logs.db}, queryable with any SQLite client. After each generation
+run, an HTML email containing a pie-chart summary of Done/Failed/Skipped counts is
+dispatched to the configured receiver address, and a corresponding Slack block
+message is posted to the configured webhook.
+
+%% ============================================================
+\chapter{Conclusion}
+%% ============================================================
+
+The system unifies two engineering disciplines that are typically separate: production
+automation and AI prompt engineering. The automation layer ensures that assets are
+processed reliably at scale, failures are contained, and the team is notified
+immediately. The prompt engineering layer ensures that the AI outputs are consistent,
+production-quality, and directly usable without manual post-processing.
+
+The numbered-folder SOP makes each pipeline stage independently testable and
+replaceable without touching the orchestrator. The shared \texttt{.env} file and
+persisted OAuth token minimise per-machine setup. Retry logic, per-item error
+isolation, and combined email and Slack reporting give the team full observability
+into every run.
+
+Future extensions include a web interface over the Google Sheet trigger, a hosted
+database for multi-machine deployments, automated visual similarity scoring to replace
+manual prompt iteration validation, and support for additional output models beyond
+DALL-E 3 and GPT-4o.
+
+\end{document}

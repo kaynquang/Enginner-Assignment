@@ -1,0 +1,31 @@
+# Credentials & secrets
+.env
+token.json
+credential.json
+client_secret.json
+
+# Python
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# Databases
+*.db
+
+# LaTeX build artifacts
+report.aux
+report.log
+report.out
+report.toc
+
+# Temp / generated output
+temp/
+reports/
+
+# IDE
+.windsurf/
+
+# macOS
+.DS_Store
